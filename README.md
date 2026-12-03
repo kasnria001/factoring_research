@@ -13,6 +13,8 @@ The input size $n$ is the binary length of $N=pq$. The project obtains determini
 
 The [public challenge integer](data/RSA-1024.txt) is included verbatim. The research notes and benchmark provenance are pinned to [the source archive](https://github.com/kasnria001/factoring_algorithm/tree/f02ee4bdf38a5441392595c07efb929d8a2fc786).
 
+Research and manuscripts by [kasnria001](https://github.com/kasnria001).
+
 ## Rebuild the PDFs
 
 With latexmk and a standard TeX Live installation, run these commands from the repository root.
