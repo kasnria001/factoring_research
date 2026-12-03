@@ -1,0 +1,344 @@
+\documentclass[11pt]{article}
+\usepackage[letterpaper,margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs,longtable,array}
+\usepackage[colorlinks=true,linkcolor=blue,urlcolor=blue]{hyperref}
+\hypersetup{pdftitle={A Classical Semiprime Factorization Algorithm: Formal Pseudocode and Input-Dependent Complexity},pdfauthor={Factoring Research Project}}
+\newtheorem{theorem}{Theorem}
+\newcommand{\alg}[1]{\ensuremath{\mathsf{#1}}}
+\newcommand{\bits}{\operatorname{bits}}
+\newcommand{\isqrt}{\operatorname{isqrt}}
+\newcommand{\low}[2]{\left[#1\right]_{#2}}
+\newcommand{\floor}[1]{\left\lfloor #1\right\rfloor}
+\newcommand{\ceil}[1]{\left\lceil #1\right\rceil}
+\newcommand{\Record}[1]{Record~#1}
+\newcommand{\poly}{\operatorname{poly}}
+\newenvironment{procedure}[1]{\par\medskip\noindent\textbf{#1}\par\smallskip\begin{enumerate}\setlength{\itemsep}{2pt}\setlength{\parsep}{0pt}}{\end{enumerate}\medskip}
+\title{A Classical Semiprime Factorization Algorithm\\Formal Pseudocode and Input-Dependent Complexity}
+\author{}
+\date{}
+\begin{document}
+\maketitle
+
+\begin{abstract}
+This specification gives a zero-error classical algorithm for factoring a binary semiprime, including its scheduler, arithmetic primitives, input-driven search, and finite-length domains. Admissible short windows, modular graphs, and specified public-exponent families admit deterministic polynomial-time or fourth-root-exponent bounds. For the stated machine the worst-case expected bit time over all \(n\)-bit semiprimes is \(\exp(\Theta(\sqrt{n\log n}))\). An explicit finite-instance scheduler retains the general-purpose fallback and gives selected short-scalar curve searches larger shares. Its application to RSA-1024 is documented in the companion RSA-1024 report.
+\end{abstract}
+
+\section{Contract and execution model}
+\label{sec:contract}
+The input is the positive binary integer \(N=pq\), with primes \(p,q\) allowed to be equal. The output is \((\min(f,N/f),\max(f,N/f))\), where \(1<f<N\) and \(N\bmod f=0\). Let \(n=\bits(N)\) and define
+\[
+ \begin{gathered}
+ R=2^{\ceil{n^{1/4}}},\quad X=\sqrt{2^{n-1}},\quad
+ m=\floor{n^{2/3}},\quad b_0=\ceil{\log_2(n+2)},\\
+ g=\ceil{\sqrt{nb_0}},\quad s_b=\floor{(n-1)/2},\quad
+ D_b=2^{\floor{s_b^2/n}-12}.
+ \end{gathered}
+\]
+Write \(\low{x}{M}\) for the least nonnegative residue modulo \(M\). Integer roots, interval comparisons, and rational endpoints are computed exactly. In particular \(m\) is obtained from the integer cube root of \(n^2\). The routine \(\alg{Good}(f)\) accepts an integer precisely when it is a proper nontrivial divisor. The operation \(\alg{Emit}(f)\) submits \(f\) to this check and immediately terminates the scheduler on acceptance. Each modular inverse is preceded by a gcd. A proper gcd is emitted, a gcd of \(1\) permits the inverse, and a gcd of the entire modulus follows the failure or product-tree descent rule of the calling routine.
+
+All calculations use bit operations on a classical multitape machine. \(\alg{Race}\) saves the state of each member of a fixed ordered list and advances its members round-robin by individual bit steps. Completed members release their slots. Nested fixed lists give each named live leaf a positive constant share. The records sometimes place an input-dependent number of scans in a single member of this list. That member creates its jobs lazily in the stated order. The lane for pending scans can use successive valuations of a binary counter to choose the job to advance, with job \(j\) receiving a slot at least once in \(2^{j+1}\) lane steps after admission. The finite lists for the first \(i\) batches have their own lanes and run sequentially. Compiling a list, starting a new scan, and resuming a saved configuration are charged to the responsible lane. Independent randomized members draw independently conditional on the fixed input. The upper bounds below concern this in-machine scheduling and include all preparation needed for the successful path.
+
+A parameterized call checks its own finite domain, including the integral interval lengths, invertible denominators, valid prime-power calibrations, and size and coefficient conditions required by its construction. An invalid call is skipped and the other members continue. Direct trial division below uses the finite base case \(n\le16\). The rational scale \(T=2^k\) in the single call from \Record{170} is evaluated by an integer shift after \(\isqrt(N)\) when \(k<0\). The three routed processes and the square-free sweep check their own integral scales. An empty auxiliary modulus in the intersection construction means \(M=1\), so that the auxiliary divisibility condition is automatic.
+
+\begin{procedure}{Algorithm 1. \(\alg{Factor}(N)\)}
+\item If \(2\mid N\), return \((2,N/2)\).
+\item Compute \(a\gets\isqrt(N)\). If \(a^2=N\), return \((a,a)\).
+\item If \(n\le16\), use trial division to obtain a divisor and return the sorted pair.
+\item Run
+\[
+ \alg{Race}(\alg{Core175},\alg{SquarefreeSweep},
+     \alg{IntegerRoute},\alg{ProductRoute},\alg{ScaleRoute})(N).
+\]
+\item On the first successful \(\alg{Emit}(f)\), return the sorted output pair.
+\end{procedure}
+
+\section{Arithmetic primitives}
+\label{sec:primitives}
+\begin{procedure}{Algorithm 2. \(\alg{Window}(N,F,[a,b],D,s)\)}
+\item Require an integral linear polynomial \(F\) with leading coefficient \(1\) or \(-1\), and \(1\le D\) with \(\max(|a|,|b|)\le D\). The lower bound for the intended factor is \(2^s\).
+\item Set \(d=n+2\) and \(h=\floor{ds/n}\). Construct the triangular integer matrix
+\[
+ B_{ij}=D^j[Z^j]\bigl(N^{\max(h-i,0)}F(Z)^i\bigr),
+ \qquad 0\le i,j<d.
+\]
+\item Apply LLL with Lov\'asz parameter \(3/4\) and take its first vector \(c\). Then form \(G(Z)=\sum_{j=0}^{d-1}(c_j/D^j)Z^j\).
+\item Return all integer roots of \(G\) in \([a,b]\), using exact integer polynomial factorization.
+\end{procedure}
+If a target \(z\) satisfies \(p\mid F(z)\), evaluation of every unscaled basis vector at \(z\) gives a multiple of \(p^h\). The absolute determinant of the scaled matrix is
+\[
+ N^{h(h+1)/2} D^{d(d-1)/2}.
+\]
+The LLL bound of \Record{129}, Section~5, gives \(G(z)=0\) for \(p\ge2^s\) in its stated radius. A sufficient finite certificate is the exact inequality \(d\|c\|_2^2<2^{2sh}\), by Cauchy--Schwarz. A reduced dimension and a corresponding \(h\) may be selected by the same determinant inequality. An explicit sufficient test for them before reduction is
+\[
+ 2^{d(d-1)}d^{2d}N^{2h(h+1)}D^{2d(d-1)}<2^{4dsh}.
+\]
+Such a change preserves recovery of promised roots by the same proof. Every candidate is still verified. Both the construction and exact root extraction use polynomial bit time for the dimensions and heights in this specification.
+
+The routine \(\alg{Multiple}(N,A,D,s)\) runs Algorithm~2 for \(F(Z)=A-Z\) and \([0,D]\), then emits \(\gcd(A-z,N)\) on each returned \(z\). The exact-divisor variant emits \(A-z\) instead. The residue variant represents a candidate as \(\rho+Lz\), calls Algorithm~2 with \(F(Z)=Z+\low{\rho L^{-1}}N\), and emits the original candidate. The caller retains its original role, residue, and interval checks. In the intersection variant of \Record{164}, combine the two divisibility lattices over the unscaled coefficient integers before applying column weights. Its auxiliary condition and real-window verification are the same as in that record.
+
+For prime-power lifting, let \(x_k\) solve an integer polynomial \(B\) modulo \(\ell^k\), with \(B'(x_k)\) a unit modulo \(\ell\). Compute
+\[
+ x_{k+1}=x_k+\ell^k
+  \low{-\bigl(B(x_k)/\ell^k\bigr)B'(x_k)^{-1}}{\ell}.
+\]
+Use \(B(x_k)\bmod \ell^{k+1}\) for the division here. Combine the prime-power results by CRT. This procedure is invoked by the modular graphs in Section~\ref{sec:registry}.
+
+\begin{procedure}{Algorithm 3. \(\alg{SeparateTables}(N,U,V)\)}
+\item Sort the union of the two lists by the least representatives in \([0,N)\). Keep one copy of each value in the resulting set \(S\).
+\item Construct \(F(Z)=\prod_{x\in S}(Z-x)\), using a product tree over \(\mathbb Z/N\mathbb Z\). Evaluate \(F'(x)\) on \(S\) with the monic remainder tree.
+\item For every \(x\in S\) compute \(g_x=\gcd(F'(x),N)\) and emit any proper divisor. If \(g_x=N\), examine \(\gcd(x-y,N)\) for \(y\in S\setminus\{x\}\) and emit any proper divisor.
+\end{procedure}
+Distinct representatives remain distinct modulo \(N\), so the last scan finds a proper divisor when the product gcd is \(N\). A collision modulo exactly one prime is therefore sufficient for this procedure. Inherited algebraic tables that have special equal-key exits retain their original equality tests instead of substituting Algorithm~3.
+
+\begin{procedure}{Algorithm 4. \(\alg{PublicExponent}(N)\)}
+\item Let \(\mathcal A\) be the primes at most \(n^8\), \(L=\prod_{\ell\le R,\,\ell\text{ prime}}\ell^n\), and \(e_j=2(N-2^j)\) for \(0\le j<n\). Prepare each table within its own lane. Run the following four lanes with fixed shares.
+\item Basic lane. For each pair \((j,a)\) with \(a\in\mathcal A\), check \(\gcd(a,N)\) and emit any proper divisor. Emit \(\gcd(a^{e_j}-1,N)\).
+\item Two-table lane. For each \((j,a)\), check \(\gcd(a,N)\). If \(2^j+2R^2<N\), build
+\[
+ U_i=a^{4i}\bmod N,\quad V_k=a^{2(N-2^j-2Rk)}\bmod N,
+ \qquad 0\le i,k<R.
+\]
+Apply Algorithm~3 to \((U,V)\).
+\item Random smooth-exponent lane. Independently draw \(a\) uniformly modulo \(N\) in each round. Check \(\gcd(a,N)\) and skip a nonunit after checking it. For every \(j\), start from \(a^{\operatorname{oddpart}(e_jL)}\bmod N\) and check the gcd of its difference from \(1\) with \(N\), followed by the same check after each of \(n\) consecutive squarings.
+\item Deterministic smooth-exponent lane. For each \(j\) form \(v_a=a^{e_j}\bmod N\) for all \(a\in\mathcal A\), checking the base gcd before use. Emit any proper \(\gcd(v_a^L-1,N)\). Invoke Step~6 for this \(j\) only when every \(v_a^L=1\bmod N\).
+\item Use a complementary exponent tree to form \(w_{a,\ell}=v_a^{L/\ell^n}\bmod N\). For each \(\ell\), check \(\gcd(w_{a,\ell}^{\ell^t}-1,N)\) for \(0\le t\le n\). If there is a nontrivial element remaining, choose \(g_\ell=w_{a,\ell}\) of largest measured order \(\ell^u\). For each \(w=w_{a,\ell}\), read its exponent relative to \(g_\ell\) by successive base-\(\ell\) digits. Starting at \(z=0\), at digit \(r\) compare
+\[
+ (wg_\ell^{-z})^{\ell^{u-1-r}}
+ \quad\hbox{and}\quad g_\ell^{c\ell^{u-1}},
+ \qquad 0\le c<\ell ,
+\]
+by the gcd of their difference with \(N\). Emit any proper gcd. At whole-modulus equality, set \(z\gets z+c\ell^r\) and advance the digit.
+\end{procedure}
+The local order checks precede the digit comparisons. Once those order checks agree, the maximal base generates the required component at each endpoint. Any difference in the two local digits produces a proper gcd. A full pass through equal digits represents the local elements by the same exponents. This is the synchronous comparison in \Record{172}; all gates act on public residues and gcds.
+
+\section{Public center searches}
+\label{sec:routing}
+Set
+\[
+ T=2^{\floor{(m-g)/2}},\qquad
+ \alg{SquareWindow}(d,S)=
+  \alg{Multiple}(N,\isqrt(dS^2N),D_b,s_b).
+\]
+The bucket map \(\alg{Bucket}(N,U)\) is defined when \(1220X^2\le1000N<1223X^2\). It returns
+\[
+ w=\floor{\frac{U(1000N-1220X^2)}{3X^2}}\in\{0,\ldots,U-1\}.
+\]
+Each routed procedure requires a defined bucket, \(U\ge R\), and the stated positive integral scales. A selected branch takes only \(N\) as its problem input. An externally specified round number can also be used to inspect that one public call.
+
+\begin{procedure}{Algorithm 5. \(\alg{SquarefreeSweep}(N)\)}
+\item If \(T\) is an integer at least 2, generate the odd square-free integers \(3\le d\le R\) in increasing order by a segmented sieve. Execute \(\alg{SquareWindow}(d,T)\) on each.
+\item Continue the same scan on \(R<d\le \floor{T^2/16}\). For each odd square-free \(d\), take the largest integral power of two \(S\) with \(dS^2\le T^2\), and execute \(\alg{SquareWindow}(d,S)\).
+\end{procedure}
+
+\begin{procedure}{Algorithm 6. \(\alg{IntegerRoute}(N)\)}
+\item Put \(h=\floor{m/8}\), \(U=2^h\), \(w=\alg{Bucket}(N,U)\), and \(S=2^{\floor{(m-2h-g-10)/2}}\). Apply the routed-procedure domain checks.
+\item For \(i=0,\ldots,R-1\), in order, execute \(\alg{SquareWindow}(2U+2\low{w+i}{U}+1,S)\).
+\end{procedure}
+
+\begin{procedure}{Algorithm 7. \(\alg{ProductRoute}(N)\)}
+\item Put \(h=\floor{m/8}\), \(U=2^h\), and \(w=\alg{Bucket}(N,U)\). End the process if \(w\) is undefined or \(U<R\). Let \(B\) be the largest power of two at most \(n^2\), and \(k\) the least integer such that \(B^k\ge U\).
+\item Take the first \(kB\) primes in \([n^3,2n^3]\) and split them into \(k\) successive blocks of length \(B\). Skip the process if that table is unavailable.
+\item For each \(i=0,\ldots,R-1\), use the \(k\) base-\(B\) digits of \(\low{w+i}{U}\) to choose one prime in each block. Let \(d\) be their product. With the largest integral power of two \(S\) satisfying \(32UdS^2\le T^2\), execute \(\alg{SquareWindow}(d,S)\) if such a scale exists.
+\end{procedure}
+
+\begin{procedure}{Algorithm 8. \(\alg{ScaleRoute}(N)\)}
+\item Put \(h=\floor{(m-2g-20)/2}\). End the process for \(h<0\). Otherwise set \(U=2^h\), \(w=\alg{Bucket}(N,U)\), and \(T_*=2^{\floor{(m-2h-g-10)/2}}\).
+\item Apply the routed-procedure domain checks to the smallest scale \(T_*2^{1-b_0}\).
+\item For \(i=0,\ldots,R-1\), put \(d=2U+2\low{w+i}{U}+1\). In increasing order \(j=0,\ldots,b_0-1\), execute \(\alg{SquareWindow}(d,T_*2^{j+1-b_0})\).
+\end{procedure}
+For correctness on the routed input families, let \(\beta=t^2/(dS^2)\in[1.181,1.182]\), \(W=\floor{D_b/(16S\sqrt d)}\), and suppose \(q=\beta p+e\) with \(W/2\le e\le W\). In the input-defined bucket \(w\), retain the primes \(p\) with
+\[
+  1.220+\frac{.003(w+1/4)}{U}
+    \le\frac{\beta p^2}{X^2}
+    \le 1.220+\frac{.003(w+1/2)}{U}.
+\]
+These inequalities ensure that the actual product has the selected bucket, for sufficiently large \(n\). Then
+\[
+ S\sqrt{dN}-tp=\frac{dS^2pe}{S\sqrt{dN}+tp}.
+\]
+On the specified upper half of the error interval this difference is between a fixed positive multiple of \(D_b\) and \(D_b\). Algorithm~2 recovers the offset, and the corresponding gcd recovers \(p\). Neither \(t\) nor \(p,q\) are known to the search. The proof in \Record{177}, Section~6, uses the representations \(d=e_0a^2\) and \(d'=e_0b^2\) only to compare the current input with earlier scales and square classes. It also counts the distinct fixed inputs separately within each actual bucket.
+
+\section{Combined core and frozen subroutines}
+\label{sec:registry}
+
+\begin{procedure}{Algorithm 9. \(\alg{Core175}(N)\)}
+\item Run \(\alg{Core165}(N)\) and the following lanes as an ordered \(\alg{Race}\).
+\item \Record{161}. For each of its two offset conventions, jump directly to round \(R\) and test its band.
+\item \Record{166}. Run the modular-graph batches with \(P_n(x)=x^5\), saving the current group and its labels. Independently for \(T'=1,R\), run the first \(R\) groups in order, with their admitted scans in a separate continuation lane.
+\item Records 167 and 172. Execute \(\alg{PublicExponent}(N)\).
+\item Records 168 and 171. Run their respective fixed \(61\)-power first batches independently.
+\item \Record{169}. Apply \(\alg{Multiple}\) once for each of the integral square-root and right-shift centers in Sections~1 and~6. In a separate lane construct the continued-fraction step of Section~7 with \(\delta=1/9\) and apply the same routine at \(\floor{N/S}\).
+\item \Record{170}. Execute \(\alg{Multiple}(N,\floor{T\sqrt N},D_b,s_b)\) using the \(T\) of Section~\ref{sec:routing}.
+\item \Record{173}. Run both the constructed-base and exhaustive-base entry points at \(\alpha=21/100\), with their own charged precomputation.
+\item \Record{174}. Use both factor-length choices in Sections~1 and~5. For each, take \(w=\low{N}{R^3}\) and test \(\ell=R^3+\low{w+2j}{R^3}\) for \(0\le j<\ceil{\log_2(2R^3)}\). Retain primes \(3\bmod4\), check their gcd with \(N\), calibrate the \(61,\ell\) modulus, and execute the two-sign modular graph for each such \(\ell\).
+\end{procedure}
+
+\begin{procedure}{Algorithm 10. \(\alg{Core165}(N)\)}
+\item Run \(\alg{Core159Full}(N)\) concurrently with every following lane.
+\item \Record{159}. Take \(M_0=2^{\ceil{\sqrt n}}\), \(w=\low N{M_0}\), and \(j_R=\low{(w-1)/2+R}{M_0}\). Run the specified group \(j_R\) and the additional lexicographic group \(M_0\), using both first-batch sizes \(1,R\).
+\item \Record{163}. For \(t=\ceil{\sqrt{1360N}},\ldots,\ceil{\sqrt{1360N}}+100\), check whether \(t^2-1360N\) is a square. If so, take the gcds with \(N\) of the integral candidates \((t\pm\sqrt{t^2-1360N})/2\). The first \(t\) has its own immediate entry point.
+\item \Record{162}. Let \(s=\floor{n/4-n^{2/3}}+g\), \(P=2^s\), \(Q=2^{n-1-s}\), \(A=Q/(4P)\), \(B=11Q/8\), and \(D=2^{\floor{s^2/n}-12}\). Recover exact divisors in the offset window about
+\[
+ C=\floor{\frac{\isqrt(B^2+4AN)-B}{2A}}
+\]
+using the exact-divisor variant of Algorithm~2.
+\item \Record{164}. Generate its fixed prediction modulus and intersection lattice. Verify roots in the original window about \(\floor{\sqrt{204N/239}}\), using its modulus-one specialization when applicable.
+\item \Record{161}. Run the two high-bit band specifications for \(i=0,\ldots,R-1\), each with its continuation lane and both disjoint offset conventions. They use the exact cubic comparison and band-membership test of that record.
+\item \Record{160}. Run the basic polynomial-code selector for the first \(R\) groups in both batch sizes \(1,R\). Run its correction entry point separately. Admit the ordinary scans and restricted generators for opened groups.
+\item \Record{163}. For both widths indexed by \(T'=1,R\), traverse the rational-ratio and far-shift lists. With ratio \(b/a\) and shift \(E\), the center is
+\[
+ C=\frac{E+\sqrt{E^2+4(b/a)N}}{2}.
+\]
+Round outward and subdivide the stated band into integer windows of length at most \(\floor{N^{1/4}/64}\). Run the exact-divisor window test for the larger factor on each window.
+\end{procedure}
+
+For the modular-graph lanes the common elementary operation is to compute a unit label \(u\) from the public menu, lift the simple root of \(cx^2+ux-N\) modulo the public prime-power factors of \(L\), and recover a candidate from \(\rho=x\bmod L\). The applicable factor-length and direction checks are made after the lattice call. In \Record{166}, replace this polynomial by
+\[
+ B(x)=1+ux+c x(x^5+i x^2)-N
+\]
+with \(c\) the product of the two chosen primes and \(i\) the group number. This call checks the two residues \(x\) and \(N/x\) and verifies the directed original graph. The normalized residue in \Record{168} has \(s=\floor{6n/25}\). In \Record{171}, use \(s=\floor{\alpha_*n-n^{2/3}/100}\), where \(\alpha_*\in(0.228,0.229)\) is the real zero of \(4x^3-8x^2+6x-1\). The common modulus there is the smallest \(61\)-power at least \(4\cdot 2^s/D\), with \(D=2^{\floor{s^2/n}-12}\). Their fraction labels are generated by increasing denominators and then increasing numerators. In \Record{174}, the first length is \(\floor{(\sqrt2-1)n/2}-\ceil{n^{2/3}}\). The second is \(\ceil{n\theta_n}+20g\), with \(\theta_n\) the root stipulated in that record and calculated by integer comparison of the defining quadratic.
+
+The following registry fixes the inherited calls and their nested variants. Each entry incorporates the named arithmetic definitions from the archived specification in the bibliography. Thus the individual calls refer to concrete constructions and acceptance tests. Shared calls at the same parameter tuple need to execute only once. An independent redraw in a randomized lane is a new call even when its parameter tuple is unchanged.
+
+\setlength{\tabcolsep}{5pt}
+\setlength{\LTleft}{0pt}
+\setlength{\LTright}{0pt}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+\begin{longtable}{@{}P{.19\textwidth}P{.77\textwidth}@{}}
+\toprule
+Procedure & Frozen execution contract \\
+\midrule
+\endhead
+\(\alg{Core159Full}\) & Run the complete \Record{158} machine. Decode all \(2^{\ceil{\sqrt n}}\) ordinary group indices of \Record{159} by increasing combination rank. Use both head sizes and continuation scans. A direct indexed call generates only its own group. \\
+\Record{158} & Run \Record{157}. Pair the two published ranges of primes \(3\bmod4\) in increasing order. Run its complete all-class and four-class first batches and the corresponding continuation and generator lanes. \\
+\Record{157} & Run \Record{156}. Add the \(53,59\)-power construction, both first-batch sizes, low-bit selection, first \(R\) rounds, and allowed generators. \\
+\Record{156}, \S2 & Run \Record{147}. Include \Record{155}'s direct jumps, fixed and input-selected heads, and bounded-input generators. Run the specified versions of Records 149--154. These use large-factor residue and cubic-root recovery, variable-degree centers, dual residue arcs, bidirectional labels, quadratic towers, and cyclic quartic tables. \\
+\Record{147}, \S5 & Run the frozen \(R\)-round entry of \Record{146}. Add the two near-final residue decoders and the reverse scan. \\
+\Record{146}, \S1 & Run \Record{140}, then its fixed lanes for \Record{141}'s group stages, interval addresses and tables, \Record{143}'s prefix generators, and \Record{145}'s first \(R\) batches and ordinary continuation. \\
+Records 140 and 133 & Preserve the two modular-division heads, the sum labels, the short-root and square tests, and both power tables of \Record{140}. Use \Record{133}'s original large-end windows and two shifted series, \Record{129}'s \(3/5\) first-end choice, \Record{127}'s shifted squares, \Record{128}'s cyclotomic tests, and \Record{131}'s rational-approximation and cubic-group calls. \\
+\Record{122} & Run \Record{117}, both specifications of \Record{121}, the variable prime-power routine of \Record{118}, \Record{119}'s fixed and randomized cubic algebras, the specified quartic and square-chain/table calls of Records 123--126, and \(\alg{Dixon}\) below. \\
+\Record{117} & Retain the quadratic modules, real windows, integer liftings, marked-curve lanes, unbounded doubling of \Record{111}, and its original deterministic termination lanes. \\
+\bottomrule
+\end{longtable}
+
+At stage \(j\) of an allowed generator, enumerate each binary program string of length \(a\le j\) and give its execution at most \(2^{j-a}\) simulated steps. The simulation takes the parameters \(n,N\bmod M2^v\) and the fixed public identifiers of that generator, with at most \(b\) additional chosen input-bit queries. Only a valid unit label or an explicitly permitted integer-root instruction can reach verification. A failed call returns no internal arithmetic state to the generator or to a different group. For the basic code of \Record{160}, the budget is
+\[
+ b+(v-\floor{n/4})_+\le\floor{n/16}.
+\]
+For the stronger generators of \Record{155}, Section~5, take \(b\le\floor{n/4-n^{2/3}}-(v-\floor{n/4})_+\) when the right-hand side is nonnegative. Their second permitted output is the bounded-degree rational-parameter root instruction from \Record{150}. The bounded simulation enumerates all specified programs using one fixed multitape universal coding.
+
+\section{General-purpose fallback}
+\label{sec:dixon}
+Put \(\xi=\sqrt{\log N\log\log N}\) with natural logarithms and \(Y=\ceil{e^\xi}\). For numerical evaluation one may use an outward rational enclosure of width less than \(1/2\) and safely choose the ceiling of the upper endpoint when necessary. The resulting factor base threshold increases by at most one.
+
+\begin{procedure}{Algorithm 11. \(\alg{Dixon}(N)\)}
+\item Generate \(\mathcal P\), all primes at most \(Y\), and emit any proper divisor found by testing this base against \(N\).
+\item Repeatedly and independently draw \(t\) uniformly from \([1,N-1]\). Emit any proper \(\gcd(t,N)\). With \(z=\low{t^2}{N}\), retain \((t,z)\) only when exact division by the base gives complete smoothness. Store its exponent vector.
+\item Once \(|\mathcal P|+1\) rows are retained, find a nonempty dependency \(I\) among their exponent vectors modulo 2. Put
+\[
+ x=\prod_{i\in I}t_i\bmod N,qquad
+ y=\prod_{\ell\in\mathcal P}\ell^{(\sum_{i\in I}\nu_\ell(z_i))/2}\bmod N .
+\]
+Emit any proper gcd of \(x-y\) or \(x+y\) with \(N\).
+\item If no gcd is proper, clear the rows and restart Step~2.
+\end{procedure}
+For each fixed input with no factor in the base, the unit quadratic residues modulo \(N\) contain at least \(N\exp(-O(\xi))\) smooth representatives. To see the scale, partition the primes in \([Y/2,Y]\) into four classes by their two Legendre symbols and choose an even number of distinct members of the largest class. One can take an even number within \(O(1)\) of \(\log N/\log Y\), keeping every product below \(N\), and the resulting count of distinct integer products is \(N\exp(-O(\xi))\). The parity matrix determines the dependency without reading the original roots' independent signs modulo either prime. Thus a dependency gives a proper factor with probability \(1/2\), conditional on the collected squares. Drawing, division, parity elimination, and retrying give the expected bound \(\exp(O(\xi))\) as in \Record{122}, Section~4.
+
+Batch smoothness testing can reduce the same public prime product down a product and remainder tree for the sampled residues, then check the prime powers in each residue. With \(n\)-bit samples, raising the reduced product to \(2^{\ceil{\log_2 n}}\) is sufficient for the gcd test for complete smoothness. Exact factor-base exponents are recovered for the accepted rows. An incremental parity basis can also be retained. An incoming dependent row provides an immediately testable dependency involving its fresh original root. Keeping a basis still preserves the conditional probability \(1/2\) of success and requires at most \(|\mathcal P|\) independent insertions. These are the finite-run optimizations in \Record{180}. The original fallback in Algorithm~11 specifies the all-input bound used here.
+
+\section{Finite-instance optimization}
+\label{sec:optimizer}
+For a specified 1024-bit run, \Record{181} gives the following scheduling refinement. The bounded shared initialization runs public domain checks and its selected finite trial prefixes. A verified exact repeat can be resumed or skipped. An unfinished enumeration is saved and resumed by its original lane. A targeted reduced-dimension proof for an integer window certifies the promised root domain. An implementation that omits the original window's extra, unpromised outputs would change the inherited scan and has to describe that omission separately.
+
+For a marked curve with projective horizontal coordinates \((U:V)\) and fixed unit difference coordinate \(x_0\), put \(x=x_0x'\) so the difference coordinate is \(1\). Perform the continuous Kummer ladder of \Record{117}, Section~3, in the transformed coefficients \((A/x_0,B/x_0^2)\). This preserves the chain gcds up to a unit. Let
+\[
+ K_W=\prod_{3\le\ell\le W,\,\ell\text{ prime}}
+           \ell^{\floor{\log_\ell W}}.
+\]
+Algorithm~12 below uses the following marked-curve routine for its short-scalar lanes. For a fixed difference point with affine horizontal coordinate \(x\), write the doubling and differential addition formulas as
+\[
+\begin{aligned}
+ \operatorname{dbl}(U,V)&=((U^2-BV^2)^2,\;4UV(U^2+AUV+BV^2)),\\
+ \operatorname{add}_{x}((U_1,V_1),(U_2,V_2))
+    &=((U_1U_2-BV_1V_2)^2,\;x(U_1V_2-U_2V_1)^2).
+\end{aligned}
+\]
+The ladder maintains the adjacent multiples of the base, starting from the point at infinity and the base point. Reading bits from the most significant end, a zero doubles the first entry and replaces the second by the differential sum. A one replaces the first by the sum and doubles the second. The two updates in each bit use the entries before that update.
+
+\begin{procedure}{Marked-curve round \(\alg{CurveRound}(N,K)\)}
+\item Draw \(x,A,y\) uniformly modulo \(N\) with independent draws. Check \(\gcd(x,N)\), emit a proper gcd, and retry if \(x\) is a nonunit.
+\item Define \(B=y^2/x-x^2-Ax\) in the residue ring. Check \(\gcd(B(A^2-4B),N)\), emit a proper gcd, and retry on whole-modulus singularity.
+\item Normalize \(x\) to \(1\) and transform the coefficients to \(A/x,B/x^2\). Use the ladder above to compute the horizontal projective point of \([K]P_0\), where \(P_0=(x,y)\) in the untransformed coordinates.
+\item Test \(\gcd(U^2+AUV+BV^2,N)\) in the transformed coefficients at that point and after each of up to \(n+2\) doublings. Emit every proper gcd. Retry with fresh curve data when running as a lane.
+\end{procedure}
+A short-scalar lane uses \(K=K_W\) in this routine. A full-scalar lane retains the original successful cases. Where a verified public group-order upper bound \(U_0\) is available it can use
+\[
+ M'_W=\prod_{3\le\ell\le W,\,\ell\text{ prime}}
+          \ell^{\floor{\log_\ell U_0}}
+\]
+as the full scalar when the exponents are truncated to the needed levels. This preserves elimination of the same odd components of the local point order. When \(K_W\mid M'_W\), save the point before the doubling checks and multiply by the remaining scalar quotient for the full check. Partitioning the prime powers into product blocks makes each scalar multiplication a composition of smaller exact ones. Verify unit coordinates at the boundaries and pass proper gcds to \(\alg{Emit}\).
+
+\begin{procedure}{Algorithm 12. \(\alg{RefinedFactor}(N)\)}
+\item Execute the initial checks of Algorithm~1. Use Algorithm~1's schedule at all lengths except 1024.
+\item At length 1024, run the bounded, shared prefix of \Record{181}, Section~1.1, preserving unfinished lanes. Check all candidates with \(\alg{Good}\).
+\item Give the short-scalar lane for \(W=2^{52}\) the fraction \(31/32\) of the scheduled work. Split a fraction \(1/64\) equally among short-scalar lanes \(W=2^j\), \(j\in\{13,23,24,29,35,39,44,48\}\). Give the remaining \(1/64\) to the full original machine with its continuation states.
+\item Stop all lanes on the first verified factor and return the sorted pair.
+\end{procedure}
+For the random smooth-exponent lane, a certified upper bound \(V\) on both \(p-1\) and \(q-1\) permits a shared endpoint pretest. Put \(s=\floor{\log_2 V}\) and \(C=\prod_{3\le\ell\le R,\,\ell\text{ prime}}\ell^{\floor{\log_\ell V}}\). For the audited input, \(N\equiv3\pmod4\). Form \(G=a^{C2^s}\), \(H=G^{(N-1)/2}\), and \(F=H^2G\) modulo \(N\). Test the gcd with \(N\) of the product of \(H-1\) and all \(F-G^{2^j}\) for \(1\le j<n\). A gcd of \(1\) excludes all previous steps in every square chain of this round. A proper gcd is emitted. On a gcd of \(N\), run the original square chains for the same \(a\). Prime-power truncation and the shared last-point pretest use the actual bounded orders, as proved in \Record{180}.
+
+A fixed-weight cyclic scheduler on interruptible accounting quanta implements these shares. In a concrete budget based on 1024-bit modular operations, gcd, inverse, sieve, and bookkeeping charges are tracked separately unless an explicit common price converts them. The companion RSA-1024 report specifies the measured prefix and the assumptions behind its forward work model.
+
+\section{Input-dependent bit complexity}
+\label{sec:complexity}
+Fix \(N\) and a realization \(\rho\) of the random streams. Let \(\tau_j(N;\rho)\) be the isolated running time to the first verified output of leaf \(j\), with \(\tau_j=+\infty\) if it never returns. For a fixed-share leaf with share \(w_j>0\), the total time to its first output is at most its isolated time divided by its share, plus common initialization and bounded round-off. Consequently
+\[
+ T_{\mathcal F}(N;\rho)
+ \le \poly(n)+\min_{j:\,w_j>0}
+        \bigl(w_j^{-1}\tau_j(N;\rho)+O(1)\bigr).
+\]
+In a finite menu the isolated time includes everything executed up to the successful member. For an amortized lazy collection of many scans, its cost is included in its owning lane rather than assigning a constant share to each scan. Expectations are over \(\rho\) after fixing \(N\).
+
+\begin{longtable}{@{}P{.39\textwidth}P{.57\textwidth}@{}}
+\toprule
+Condition on the same fixed input & Proven bit cost and executing branch \\
+\midrule
+\endhead
+\(N\) even or a square & Deterministic \(O(\mathsf M(n)\log n)\) with exact square root and division, where \(\mathsf M(n)\) is integer multiplication cost. \\
+The first weighted-square test in \Record{163} yields a verified factor & Deterministic \(O(\mathsf M(n)\log n)\). This includes the narrower band around ratio \(20/17\) in that record. The full ratio and shift menus take \(O(R^3T'\poly(n))\), for \(T'=1,R\). \\
+An explicitly routed single real window, known residue, or fixed public multiple window meets its recovery promise & Deterministic \(\poly(n)\), tuned to its window and factor size. These include the direct jump in \Record{161}, Records 162 and 164, the fixed \(61\)-power graphs of Records 168 and 171, the ordinary square-root and right-shift centers of \Record{169}, and the center in \Record{170}. The input-selected moduli of \Record{174} also meet this cost for their promised graphs. \\
+The first matching batch of \Record{166} lies within the first \(I\) groups with head size \(T'\), or a selected step construction succeeds & The former costs \(O(IT'\poly(n))\) by sequential execution, \(I\le R\) and \(T'=1,R\). The selected-step search of \Record{169} and base generation or scanning of \Record{173} cost \(R^{O(1)}\poly(n)\), including their explicit constructions. \\
+\(p\equiv3\pmod4\) and \(q\equiv b_p\pmod{(p-1)/2}\), with \(b_p=2^{\floor{(\floor{\log_2 p})^{2/3}}}\) & Deterministic \(\poly(n)\) via the basic exponent lane of \Record{167}. \\
+The same progression shifted by one of the prescribed \(R^2\) offsets, or \(q\equiv b_p\pmod{k_*}\) where \(k_*={((p-1)/2)}/{\gcd((p-1)/2,L)}\) & Deterministic \(R\poly(n)\) via the two tables in \Record{167} or deterministic local comparison in \Record{172}. The latter also has a randomized lane with \(R\poly(n)\) expected bit time on its progression. The small-base sieve and smooth exponent are included. \\
+Hit in the first \(i+1\) square-free or input-routed batches & Deterministic \(O((i+1)\poly(n))\). A single externally specified round takes \(\poly(n)\). The first \(R\) routed batches therefore cost \(R\poly(n)\). Exhausting the full optional square-free continuation or all possible buckets would have its own larger cumulative cost. \\
+Any binary semiprime & Zero-error factorization with \(\mathbb E_\rho T_{\mathcal F}(N;\rho)\le\exp(O(\sqrt{n\log n}))\) by the retained fallback. \\
+\bottomrule
+\end{longtable}
+
+\begin{theorem}[True slow inputs and the overall worst case]
+For all sufficiently large \(n\) and each of the first \(R\) rounds of Algorithm~8, there are \(\Omega(2^{3n/4}/n^2)\) distinct fixed inputs on which the current round succeeds in deterministic polynomial bit time. The count for each actual \(w\) is \(\Omega(XD_b/(Un^2))\). On each of these fixed inputs the complete earlier machine and earlier rounds together return within
+\[
+ H=\floor{\exp(c_K\sqrt{n\log n})}
+\]
+with probability at most \(O_K(H^{-K})\), for any fixed \(K\ge1\) and suitable \(c_K>0\). The counted sets for distinct rounds are disjoint. The same algorithm satisfies
+\[
+ \max_{\bits(pq)=n}\mathbb E_\rho T_{\mathcal F}(pq;\rho)
+       =\exp(\Theta(\sqrt{n\log n})).
+\]
+\end{theorem}
+
+\begin{proof}
+In the routed families the unknown integer multiple is recovered by the identity in Section~\ref{sec:routing}. For the same-square-class comparison in \Record{177}, the older and newer coefficients can be written \(e_0b^2,e_0a^2\). The newer proof chooses a band index coprime to \(2e_0a^2\). With scales \(S',S\), an older hit in one of the two factor directions would force the corresponding rational phase \((S'/S)tb/a\) or \(S'Se_0ab/t\) to lie extremely close to an integer. Their denominators and the separation of the two scales exclude the older hits in the relevant bands. Different square classes give quadratic irrational phases, with a lower bound on their distance to integers obtained by rationalizing. In the case where the long old scan uses the same coefficient and a larger scale, the upper half of the new window separates the old center from the needed smaller-factor multiple. The opposite factor direction is checked independently. Prime supply in each actual bucket and refitting the permitted old queries to that bucket give the per-input slow probability. See \Record{176}, Section~3, and \Record{177}, Sections~2, 3, 5, and~6. These arguments also allow the counts to be added across rounds.
+
+For the overall worst case, consider the original separation box
+\[
+ \mathcal B_n=\{pq:X\le p\le17X/16,\ 19X/16\le q\le5X/4,\ p,q\text{ prime}\}.
+\]
+The complete \(\alg{Core175}\) has the above slow probability on a \(1-o(1)\) fraction of this box. Once a factor \(r\) is fixed, a new center \(\floor{S\sqrt{dN}}\) can produce a proper gcd only if the window contains a multiple of \(r\). The possible multipliers number \(O(S\sqrt d)\), and for each multiplier the other factor ranges over an interval containing \(O(1+D_b/(S\sqrt d))\) integers. A center thus allows only \(O(D_b+S\sqrt d)\) candidate partners. Summing this bound over all possible added centers still excludes only \(X^{-1/2+o(1)}\) of the prime pairs. The first-return probability remains small on a \(1-o(1)\) fraction of the original box. For each retained input the expectation is at least \((1-O_K(H^{-K}))H\). Algorithm~11 at a fixed positive share supplies the matching upper bound. The finite priority refinement at one input length leaves this asymptotic result in force.
+\end{proof}
+
+\section*{Provenance}
+\addcontentsline{toc}{section}{Provenance}
+The numbered records are in the \href{https://github.com/kasnria001/factoring_algorithm/tree/f02ee4b/research}{archived research directory}. This specification follows \Record{178} at \href{https://github.com/kasnria001/factoring_algorithm/commit/caf3920}{revision \texttt{caf3920}} and the finite optimization of \Record{181} at \href{https://github.com/kasnria001/factoring_algorithm/commit/f02ee4b}{revision \texttt{f02ee4b}}. The proof of the final routed version was frozen in \href{https://github.com/kasnria001/factoring_algorithm/commit/7d7b7e7c8cb0bcd40183abd6911298b9bbf4d4eb}{revision \texttt{7d7b7e7}}. Records 179--181 supply the public RSA-1024 input, arithmetic traces, and finite-instance work model. See the \href{https://github.com/kasnria001/factoring_research/blob/main/docs/rsa1024-cost.md}{RSA-1024 cost report} and the \href{https://github.com/kasnria001/factoring_research/blob/main/docs/rsa1024-gnfs.md}{improved GNFS report}.
+
+\end{document}

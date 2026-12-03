@@ -1,0 +1,317 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,booktabs,array}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+\usepackage{url}
+\hypersetup{pdftitle={Structured Semiprime Factorization and Input-Specific Work Estimates},pdfauthor={Factoring Research Project}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{proposition}{Proposition}
+\theoremstyle{remark}\newtheorem{remark}{Remark}
+\DeclareMathOperator{\bits}{bits}
+\DeclareMathOperator{\ord}{ord}
+\DeclareMathOperator{\isqrt}{isqrt}
+\DeclareMathOperator{\lcm}{lcm}
+\newcommand{\Z}{\mathbb Z}
+\newcommand{\F}{\mathbb F}
+\newcommand{\Prob}{\mathbb P}
+\newcommand{\Exp}{\mathbb E}
+\newcommand{\poly}{\operatorname{poly}}
+\newcommand{\source}[1]{\textup{[Archive #1]}}
+\title{Structured Semiprime Factorization and Input-Specific Work Estimates}
+\author{Factoring Research Project}
+\date{3 December 2026}
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We construct classical algorithms that factor structured families of semiprimes from the product alone. A single univariate lattice recovers a small offset from a public center to an unknown multiple of a prime factor, allowing one computation to cover many disjoint real intervals. An independent method uses public exponents and compares local discrete-logarithm digits to factor an entire arithmetic progression of prime partners. We also construct input-indexed batches for which the preceding configured machine and all earlier batches have a fixed-input slow-running certificate. The first $2^{\lceil n^{1/4}\rceil}$ batches cost $2^{\lceil n^{1/4}\rceil}\poly(n)$ bit operations in total on their certified inputs. For the specified race, the tight worst-case expected bound remains $\exp(\Theta(\sqrt{n\log n}))$. On RSA-1024 we report exact entry conditions, arithmetic performed on the challenge integer, and separate finite work models for the combined machine and improved general number field sieve variants. The challenge was not factored.
+\end{abstract}
+
+\noindent\textbf{Keywords:} integer factorization, semiprimes, Coppersmith lattices, smooth orders, number field sieve.\\
+\textbf{MSC 2020:} 11Y05, 11Y16, 68Q25.
+
+\section{Problem and scope}
+
+The input is the binary representation of $N=pq$. We require a nontrivial divisor verified by integer division. We use $n=\bits(N)=\lfloor\log_2N\rfloor+1$, $X=2^{(n-1)/2}$, and $R=2^{\lceil n^{1/4}\rceil}$. Apart from explicitly marked finite work models, cost is classical bit complexity. For a randomized procedure, we fix $N$ before taking probability over its random bits. A slow-input result always names its comparison procedure.
+
+We distinguish three statements throughout. An input family can meet a proven fast condition. A configured program can have a matching worst-case upper and lower bound. An arithmetic work estimate for one unresolved integer can depend on unmeasured rates. Our results establish the first two statements for the constructions below and provide finite evidence and conditional models for the third. A general $\exp(O(n^{1/4}(\log n)^A))$ bit bound remains open in this work.
+
+Our polynomial algorithms build on the univariate small-root method of Coppersmith \cite{coppersmith} and the lattice reduction algorithm of Lenstra, Lenstra and Lov\'asz \cite{lll}. For unconditional factoring in general, the Lenstra--Pomerance bound provides a published rigorous reference \cite{lp}. The familiar GNFS scale $L_N[1/3,(64/9)^{1/3}]$ has its usual heuristic qualifications \cite{gnfs}. We write $L_N[\alpha,c]=\exp((c+o(1))(\log N)^\alpha(\log\log N)^{1-\alpha})$. Section~\ref{sec:workflow} discusses the bound of our specified race. It is not a lower bound for arbitrary factoring algorithms.
+
+\section{One lattice for an unknown multiple}
+\label{sec:lattice}
+
+\begin{lemma}[Recovery from a public center]
+\label{lem:multiple}
+Let $p$ be a prime divisor of $N$ with $p\ge 2^s$. Let $C$ be an integer of polynomial bit size, and let
+\[
+  1\le D\le 2^{\lfloor s^2/n\rfloor-12}.
+\]
+In deterministic polynomial bit time one can list offsets containing every integer $z\in[0,D]$ with $p\mid C-z$. For any such offset for which $C-z=tp$ and $\gcd(t,N/p)=1$, the gcd $\gcd(C-z,N)$ gives a factor, provided it is strictly between $1$ and $N$.
+\end{lemma}
+
+\begin{proof}
+Set $d=n+2$ and $h=\lfloor ds/n\rfloor$. Take the coefficient vectors of $N^{(h-i)_+}(C-Z)^i$ for $i=0,\ldots,d-1$ and multiply column $j$ by $D^j$. The lattice is triangular up to the choice of coefficient ordering. Its determinant in absolute value is
+\[
+ N^{h(h+1)/2}D^{d(d-1)/2}.
+\]
+At an offset $z$ prescribed by the hypothesis, every unscaled row has value divisible by $p^h$. Let $v$ be the first LLL vector and $f$ the integer polynomial obtained by unscaling its columns. By Cauchy--Schwarz, $|f(z)|\le\sqrt d\lVert v\rVert_2$, because $0\le z/D\le1$. The base-two logarithm of the LLL bound on the right, minus $sh$, is at most
+\[
+ \frac12\log_2d+\frac{d-1}{4}-6(d-1)
+  +\frac{n}{2d}\left(h-\frac{ds}{n}\right)^2+\frac{nh}{2d}-\frac{s^2}{2n}<0 .
+\]
+Here $|h-ds/n|<1$ and $h<d$, and the negative term of size $6(d-1)$ dominates the remaining positive terms. Thus $|f(z)|<p^h$, which forces $f(z)=0$. The first vector is nonzero. Polynomial factorization over $\Z$ lists the integer roots, of which there are at most $d-1$. The embedding, reduction, integer-root extraction, and gcd computations have polynomial bit cost. One polynomial works simultaneously for all offsets satisfying the hypothesis, including for different admissible multiples.
+\end{proof}
+
+\subsection{Balanced bands and a public square-root center}
+
+Set $s=\lfloor(n-1)/2\rfloor$, $D=2^{\lfloor s^2/n\rfloor-12}$, and take a public power of two $S$ and odd positive integer $d_0$. Set $C=\isqrt(d_0S^2N)$. For odd $t$ with $t^2/(d_0S^2)\in[1.181,1.182]$, consider
+\[
+  1.015X\le p\le1.020X,\qquad
+  q=\frac{t^2}{d_0S^2}p+e,\qquad
+  0\le e\le \left\lfloor\frac{D}{16 S\sqrt{d_0}}\right\rfloor .
+\]
+The offset follows from the identity
+\[
+ S\sqrt{d_0N}-tp=\frac{d_0 S^2pe}{S\sqrt{d_0N}+tp}.
+\]
+It lies in $[0,D]$. In the regimes considered, $t<q$, so $\gcd(C-z,N)=p$. There is no enumeration of $t$ in the algorithm. Taking $d_0=1$ gives one lattice for a family of balanced rational-square slopes. Different public centers, including a right shift of $N$ or $\lfloor N/S\rfloor$ with $S$ chosen by continued fractions, give analogous unbalanced families. The archived constructions handle $\asymp 2^{\delta n}$ separate bands in the latter setting for every fixed rational $0<\delta<1/8$, with an $R^{O(1)}\poly(n)$ construction budget \source{169--170}.
+
+\subsection{Selecting disjoint batches from actual high bits}
+\label{sec:routing}
+
+Let $g=\lceil\sqrt{n\lceil\log_2(n+2)\rceil}\rceil$. Let $h=\lfloor(\lfloor n^{2/3}\rfloor-2g-20)/2\rfloor$ and $U=2^h$ in the range where these parameters are valid. Partition $[1.220,1.223)$ into $U$ equal intervals. An input in this range has a bucket $w$ obtained by exact integer division of $N/X^2$. At round $i$, take $d_0=2U+2[(w+i)\bmod U]+1$ and test a fixed increasing list of $O(\log n)$ binary scales
+\[
+ S=2^{\lfloor(\lfloor n^{2/3}\rfloor-2h-g-10)/2\rfloor+j+1-J},
+ \quad 0\le j<J,\quad J=\lceil\log_2(n+2)\rceil.
+\]
+Each candidate makes one call to Lemma~\ref{lem:multiple}. The selection of $d_0$ requires no squarefree test or enumeration over buckets.
+
+The proof of separation does use a squarefree decomposition, $d_0=e_0a^2$. Restrict the witness parameter to $\gcd(t,2d_0)=1$ and use the upper half of the admissible $e$ interval. In a previous call with coefficient $d'=e_0b^2$ and scale $S'$, the center divided by the two factors is close, respectively, to $(S'/S)tb/a$ and $SS'e_0ab/t$. Their being integers requires $a\mid b$ or $t\mid b$, respectively. Earlier distinct coefficients in the same bucket have $1/\sqrt2<b/a<\sqrt2$ and $b\ne a$; also $b<t$. The same coefficient at a smaller binary scale is excluded by the oddness of $t$. If the squarefree kernels differ, rationalizing the difference from an integer gives a separation of $2^{-o(n)}$, while the window perturbation is $X^{-1/2+o(1)}$. The earlier exhaustive squarefree menu can contain the same squarefree coefficient at a larger scale. Its offset on the upper half-band is then greater than its verification radius and smaller than one step between multiples. These comparisons apply to both gcd directions and exclude an earlier success anywhere in the relevant short window.
+
+For fixed $w,d_0,t$, restricting the true product to the interior of the bucket leaves a first-factor interval of length $\asymp X/U$. Prime supply and removal of earlier exits must be estimated in that interval. The count in each band is $\gg XW/(Un^2)$, where $W=\lfloor D/(16S\sqrt{d_0})\rfloor$. The number of $t$ coprime to $2d_0$ is $\gg S\sqrt{d_0}\,\varphi(d_0)/d_0$. Summing over the $J$ disjoint scales compensates for the worst case $\varphi(d_0)/d_0\gg1/\log n$. There are at least $\gg XD/(Un^2)$ surviving witnesses for every fixed $(w,i)$.
+
+The old-input analysis is needed for this count. In particular, a legacy generator can use a long remainder $N\bmod M2^v$ and $b$ bits it chooses adaptively. Fix the actual remainder, one output label, and the orientation; the two classes modulo odd $M\asymp\sqrt X$ are then fixed. The odd integer $E=d_0S^2q-t^2p$ is fixed modulo $M$ and has $O(S\sqrt{d_0})$ possible values. For each value, the congruence
+\[
+        t^2p^2+Ep \equiv d_0S^2(N\bmod M2^v) \pmod{S^2 2^v}
+\]
+has at most two lifts at the power of two, since the derivative is odd. If the generator pays at most $J_v$ labels per actual public remainder, the normalized loss is bounded by
+\[
+ O\left(n^2J_v\left[d_0/\sqrt X+
+                        d_0US^2\,2^v/X\right]\right).
+\]
+The scale calibration makes $d_0US^2\le 2^{\lfloor n^{2/3}\rfloor-g-8}$. The archived analysis applies the old query budgets to this estimate and checks the other deterministic and random exits separately. In particular, it sums over actual query branches instead of giving the older machine an uncharged arbitrary label search \source{161,165,170,175--177}.
+
+\begin{theorem}[Structured fourth-root improvement]
+\label{thm:structured}
+For every sufficiently large $n$ and each of the first $R$ input-indexed rounds, there are $\Omega(2^{3n/4}/n^2)$ distinct balanced semiprimes that are factored in that round. The union of these witness sets over the $R$ rounds is disjoint. For every fixed $K>0$ there is a constant $c_K>0$ such that, for each of the specified witness inputs, the archived comparison machine with all preceding rounds returns before
+\[
+                    H=\lfloor\exp(c_K\sqrt{n\log n})\rfloor
+\]
+with probability $O_K(H^{-K})$. A selected round has polynomial bit cost; running the first $R$ rounds costs $R\poly(n)$.
+\end{theorem}
+
+The witness set in this formulation can depend on $K$. The comparison is the machine through the earlier menus and full squarefree continuation, together with the preceding high-bit rounds as specified in Archive 177. Its proof does not assume that all balanced inputs lie in those bands.
+
+\section{Public exponents on an entire progression}
+\label{sec:public}
+
+Let $p\equiv3\pmod4$ be a sufficiently large prime, $b_p=2^{\lfloor(\lfloor\log_2p\rfloor)^{2/3}\rfloor}$,
+\[
+ L=\prod_{\ell\le R,\,\ell\text{ prime}}\ell^n,qquad
+ k_* =\frac{(p-1)/2}{\gcd((p-1)/2,L)} .
+\]
+We factor every semiprime $N=pq$ satisfying $q\equiv b_p\pmod{k_*}$ in deterministic $R\poly(n)$ bit time. The input is $N$, with no factor, progression modulus, or shift supplied. The input-length version of $k_*$ uses $n=\bits(N)$. A fixed progression for one given $p$ also follows: remove from $(p-1)/2$ all prime powers with prime base at most $2^{\lceil(\lfloor\log_2p\rfloor)^{1/4}\rceil}$ to define a modulus independent of $q$. Every prime partner in that progression satisfies the input-length condition, because $R$ is at least this prime cutoff and $n$ covers all the removed valuations.
+
+Enumerate public guesses $b=2^j$, $0\le j<n$, put $e=2(N-b)$, and use all prime bases $a\le n^8$. For the correct $b$, $k_*\mid (N-b)$ and $p-1\mid eL$. Compare $v_a=a^e\pmod N$ via $\gcd(v_a^L-1,N)$, after a unit check. If no factor appears at the correct guess, every $v_a^L$ equals $1$ modulo $N$. For each active $\ell$ compute $w_{a,\ell}=v_a^{L/\ell^n}$ with a product tree and compare its local $\ell$-power orders by successive powering and gcd. If the orders agree, pick a base point of maximum order $\ell^u$ for that component. Read the logarithms of the remaining points one digit at a time modulo $\ell$, using the prime-power digit extraction of Pohlig and Hellman \cite{ph}. With common low digits $x<\ell^i$, compare $(w_{a,\ell}g^{-x})^{\ell^{u-1-i}}$ against $g^{t\ell^{u-1}}$ over $0\le t<\ell$. A differing local digit gives a nontrivial gcd. If all digits agree, each generator is a power of the same element modulo $N$, and the image subgroup injects into each CRT component.
+
+For completeness, let $G$ be the group generated by the small primes modulo $N$, and put $h_r=\gcd(e,r-1)$ and $g_r=(r-1)/h_r$ for $r\in\{p,q\}$. Products of distinct primes in $[n^8/2,n^8]$ with product less than $N$ give $|G|\ge N^{7/8-o(1)}$. If no factor is found, the injective image just proved has
+\[
+   N^{7/8-o(1)}/(h_ph_q)\le |G^e|\le\min(g_p,g_q).
+\]
+Consequently $\max(g_p,g_q)\le N^{1/8+o(1)}$. Since $h_p\mid2(q-b)$ and $h_q\mid2(p-b)$ and $b=N^{o(1)}$, both residuals are positive for sufficiently large inputs that reach this conclusion, and both factors are at least $N^{7/16-o(1)}$. Indeed the larger factor is first bounded by $2N^{1/8+o(1)}(b+\min(p,q))+1$, giving the requisite domination of $b$. Now
+\[
+             z=\frac{(p-b)(q-b)}{(p-1)(q-1)}<1
+\]
+has denominator dividing $4g_pg_q$. Hence $1-z\ge N^{-1/4-o(1)}$, whereas direct expansion gives $1-z\le N^{-7/16+o(1)}$, a contradiction. Small $p$ is handled by trial factors from the base table. If all order comparisons agree, the active primes divide $p-1$ and there are at most $n$ of them; each digit trial has at most $R$ choices. The exponent preparation and all tests fit within $R\poly(n)$.
+
+The smaller progression with modulus $(p-1)/2$ has a direct polynomial-time case. Adding two tables of $R$ entries handles $R^2$ public offsets through their differences. The archived comparison proof for the enlarged progression gives at least $2^{3n/4+c n^{11/12}/\log n}$ fixed $n$-bit inputs, for a positive constant $c$, on which the earlier full machine has the slow clock while the public-exponent algorithm succeeds \source{167,172}.
+
+\begin{proposition}[A one-sided smooth residual order]
+Suppose public integers $a>0$ and $b\ne a$ satisfy $\max(a,|b|)\le N^{1/100}$. Put $e=aN-b$. If $(r-1)/\gcd(e,r-1)$ is $R$-smooth for at least one prime divisor $r$ of $N$, the local-order and digit procedure above factors $N$ in deterministic $R\poly(n)$ bit time after $a,b$ are available.
+\end{proposition}
+
+\begin{proof}
+First check $\gcd(a,N)$ and, when $b\ne0$, $\gcd(b,N)$, and test the small bases for nonunits. For sufficiently large $N$, these checks handle the possibility $ar=b$ for a prime divisor. The smooth residual order divides $L$ because its prime-power valuations are at most $n$. The no-factor argument gives the same bound on $g_p,g_q$. Now $h_p\mid aq-b$ and $h_q\mid ap-b$. If $m=\min(p,q)$ and $M=\max(p,q)$, then
+\[
+ M\le 1+N^{1/8+o(1)}(am+|b|),\qquad
+ m\ge N^{7/16-1/200-o(1)} .
+\]
+The ratio $z=(ap-b)(aq-b)/(a^2(p-1)(q-1))$ therefore lies at distance at most $O((1+|b|/a)/m)$ from $1$. It differs from $1$ since the numerator difference is $(a-b)(a(p+q)-(a+b))$. Its denominator divides $a^2g_pg_q$, giving $|z-1|\ge N^{-1/4-1/50-o(1)}$. The two inequalities are incompatible for large $N$. The digit test takes the same time as before. The cost of generating $a,b$ is added to this bound.
+\end{proof}
+
+\section{Additional mechanisms and the combined algorithm}
+\label{sec:workflow}
+
+Table~\ref{tab:archive} locates the other mechanisms in the fixed source archive. The counts refer to the specific comparison and parameter choices in each reference. Witness sets across rows can overlap. The work bounds include the construction of the corresponding public labels or windows.
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.25\linewidth}>{\raggedright\arraybackslash}p{0.50\linewidth}>{\raggedright\arraybackslash}p{0.15\linewidth}@{}}
+\toprule
+Mechanism & Main result or limitation & Archive \\
+\midrule
+Private square roots and quadratic forms &
+CRT signs give a factor with probability $1/2$ once an independent root is available. A matching-height bound is required to turn the quadratic-form table construction into a fast factoring algorithm. & Handoff \\
+Finite algebras and marked curves &
+Quadratic, cubic, biquadratic, and higher-degree cyclotomic components use a CRT separation obtained from an explicit order or local image. Fixed-input success estimates account for the curve and its sampled point. & 93--128, 153--154 \\
+Weighted squares and short rational windows &
+Fermat-type identities and public centers give deterministic polynomial subcases. A short interval around a large factor, as well as approximations derived from $N$, can be reduced to a univariate lattice. & 127--131, 137, 141, 149--151, 161--164 \\
+Batched bidirectional residues and query-dependent labels &
+Finite tables yield direct entries and late-batch decoders. Two-sided labels, shared-modulus codes, and rational-function graphs extend the certified families. Querying extra actual bits is explicitly charged. & 138, 143--160, 166 \\
+Unbalanced bands for an unknown multiple &
+The joint count is at least $2^{13n/16+n^{2/3}/2-O(\sqrt{n\log n})}$ for the specified comparison machine. & 169 \\
+Input-selected nonresonant moduli &
+Real low bits choose a candidate small modulus. A congruence fixes the small factor's residue and a short quotient window recovers it. Distinct minuscule query leaves are handled inside their actual public residue class. & 168, 171, 173--174 \\
+Entire progressions and independent real phases &
+Section~\ref{sec:public} removes the size restriction on the smooth part. Section~\ref{sec:routing} gives pairwise separated rounds with a witnessed cost bound. & 167, 172, 176--177 \\
+\bottomrule
+\end{tabular}
+\caption{Research mechanisms, their verified roles, and fixed-source entry points.}
+\label{tab:archive}
+\end{table}
+
+Three earlier contributions apply beyond the individual branches of the later race. First, the exact sampler in Archive 70 constructs a uniform pair $(x,y)$ satisfying $x^2-ay^2=c\pmod N$ for units $a,c$ at expected polynomial cost on semiprimes with distinct odd prime factors. Its ingredients include a lattice representation, prime seeds, and Hilbert~90. A separate working-note construction extends the point-generation idea to diagonal quadratic pencils with at least six columns and invertible pairwise determinants. Its exact sampling variant fixes the number of variables. These algebraic constructions distinguish finding a point, sampling points, and producing a factor.
+
+Second, Archives 49--50 obtain an all-input Las Vegas bound $L_N[1/2,2/\sqrt3]$ from a uniform sampler for short primitive trace-zero matrices. This constant is larger than the published Lenstra--Pomerance constant; it serves as an independent project construction. Third, Archive 119 gives a polynomial-time factoring result for $q\equiv1\pmod{p^2+p+1}$ when $p$ belongs to a specified relative-density-one set of primes. The proof uses a cyclic cubic field and compares exponentiation with a field automorphism. The density statement is about first primes, and does not measure the proportion of all semiprimes covered.
+
+Here is a representative quantitative bound for the low-bit modulus approach. The modulus derives from $N\bmod R^3$ and a short list of even shifts. Two invertible simple roots determine the small factor modulo the new modulus. On a fixed query leaf of the comparison machine, a set of unread product positions maps injectively into an appropriate joint residue class. A short-vector exclusion and conditional prime supply establish the required bound within the actual residue class. The improved parameters yield at least
+\[
+ \frac{2^{(9/4-\sqrt2)n+\gamma n^{2/3}-O(\sqrt{n\log n})}}{n^2},
+ \qquad
+ \gamma=\frac{12\theta(1-2\theta)}{1+2\theta},\quad
+ \theta=\frac{\sqrt2-1}{2},
+\]
+old-slow inputs factored in deterministic polynomial time. In particular, $\gamma\approx1.0294$. This is a count of distinct fixed inputs for the comparison in Archive 174.
+
+The technical report in the companion repository gives the complete schedule in numbered pseudocode. At a high level, it performs the parity and square checks, verifies finite-size parameter domains, and races the specified legacy module, input-indexed lattice modules, the public-exponent modules, and the Dixon fallback \cite{dixon}. Each return is verified by exact division. Window and residue modules preserve their stated acceptance tests. The RSA-1024 specialization additionally shares verified startup work, tries a shortened curve scalar before its continuation, and uses an exact batch test of the same Dixon smoothness condition.
+
+\begin{proposition}[Tight bound for the specified project machine]
+The maximum expected bit time of the combined machine of Archives 175--178 on $n$-bit semiprimes is $\exp(\Theta(\sqrt{n\log n}))$. Its upper bound applies to each fixed input.
+\end{proposition}
+
+\begin{proof}[Structure of the archived proof]
+Dixon's square-relation procedure receives a fixed positive work share. Enumerating the smoothness base, finding enough smooth square representatives, and solving their parity dependency fit the upper bound. Keeping a private square root for at least one sample in the dependency gives success with conditional probability $1/2$ on each attempt. For the other direction, take the separated balanced box
+\[
+ p\in[X,17X/16],\qquad q\in[19X/16,5X/4].
+\]
+The archived analysis accounts for legacy early exits on this box and retains a $1-o(1)$ fraction of fixed inputs with probability $1-O_K(H^{-K})$ of running beyond $H$. The additional short-center tests discard only a vanishing fraction. For a fixed endpoint and a public center $\lfloor S\sqrt{d_0N}\rfloor$, there are $O(D+S\sqrt{d_0})$ integer partners that can put any multiple in the verification interval. The full menus add $2^{o(n)}$ centers, so the loss is still $X^{-1/2+o(1)}$. This counts actual verification windows in either direction, including unexpected lattice roots. The group and smooth-order exits are bounded separately in Archives 165 and 175. On the surviving inputs the expected work is $\Omega(H)$.
+\end{proof}
+
+For any positive-share schedule, if branch $j$ would finish independently after $t_j$ units of work and has work fraction $w_j$, the race stops by the first of the corresponding limits $t_j/w_j$, up to startup and scheduling overhead. A lower bound proved for one branch alone does not transfer to the race. The RSA-1024 tuning changes only one finite input size and preserves the asymptotic statement.
+
+\section{RSA-1024 finite arithmetic and work models}
+\label{sec:rsa}
+
+We used the full 309-digit challenge integer archived with the project. Its bit length is 1024 and $R=64$. The ratio $N/2^{1023}=1.50266369990159\ldots$ places it outside the $[1.220,1.223)$ product buckets. Therefore the three high-bit routes can be skipped on this input. Several modulus menus also fail their exact finite calibration. As an example, the Archive 159 primes are between $2^{30}$ and $2^{31}$ and the target modulus lies in $[2^{268},2^{269})$. An exponent sum at most eight gives a modulus below $2^{248}$; a sum at least nine gives one above $2^{270}$. This check requires no search over the billions of index choices.
+
+Some remaining checks do execute. The following entries refer to exact work, and the last column is an outcome rather than an extrapolation.
+\begin{center}
+\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.34\linewidth}>{\raggedright\arraybackslash}p{0.38\linewidth}>{\raggedright\arraybackslash}p{0.18\linewidth}@{}}
+\toprule
+Procedure & Work or evidence & Outcome \\
+\midrule
+Variable-degree root family & 98 distinct windows, 84 reduced lattices and 28 direct integer divisibility tests for the final 14 windows & No verified factor \\
+Base-two shifted exponent family & 4,194,304 cross-table shifts checked by batch gcd; a further 1,024 exponents for the smooth-order gate & All batch gcds one \\
+Smooth-exponent randomized kernel & 64 unit trials; 23,103 modular multiplications or squarings and two gcds per trial & All 64 failed \\
+Shared startup & Selected lattice, arithmetic, and exponent prefix replayed in about 10.185 single-core CPU seconds & No factor \\
+Dixon smoothness filter & 8,192 actual square residues checked by product and remainder trees; agreement with direct trial division on the cross-checked subset & No fully smooth row in the tested sample \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The fixed-input public order certificate is
+\[
+ \gcd(2^{\,E\lcm(1,\ldots,64000000)}-1,N)=1,\qquad
+ E=2L\prod_{j=0}^{1023}(N-2^j),
+\]
+where $L=\prod_{\ell\le64,\,\ell\text{ prime}}\ell^{1024}$. It implies that the order of $2^E$ at each hidden end exceeds $64\,000\,000$. The random smooth-exponent branch succeeds in a round with probability below $3.90625\times10^{-8}$, including its nonunit check. This gives the measured batch implementation a standalone expected lower bound of more than $5.914\times10^{11}$ modular multiplications or squarings. The other branches can still return sooner \source{179--180}.
+
+\subsection{A tuned race and a short curve scalar}
+
+Normalizing the fixed Kummer difference coordinate and trying the odd part of $\lcm(1,\ldots,W)$ first reduces the main cost. If this fails, the curve's stored point can be continued by the remaining prime powers, preserving the original search. At the measured scale $W=4096$ the first scalar has 5,913 bits. The previous full capped scalar has 558,312 bits.
+
+The finite work model uses the Dickman function for prime-power smoothness, with an explicit subtraction for powers above the short cutoff. It conditionally models the mark and point readout, and uses a fixed priority schedule including the residual share for all other branches. For independent modeled trials of cost $c_j$, probability $s_j$, and work share $w_j$, the survival function from the modeled branches is
+\[
+                     \prod_j(1-s_j)^{\lfloor w_j t/c_j\rfloor}.
+\]
+Integrating it gives a conditional budget of about $3.30\times10^{27}$ 1024-bit main modular operations for near-balanced factors. The same fixed schedule gives $1.30\times10^{24}$ if the smaller factor has logarithm near 384. Either value can be shortened by an unmodeled early return. These are arithmetic estimates. They do not include a calibrated disk, networking, or parallel runtime \source{180--181}.
+
+\subsection{Improved general number field sieve}
+\label{sec:gnfs}
+
+Two cost models are useful for different decisions. Conventional optimized GNFS can be calibrated against published RSA record workloads, in the units of their reference hardware. Our archived estimates are about 899 GPU-years from the RSA-896 calibration and 1,050 GPU-years from the RSA-260 projection. The archived CPU projection is approximately $5.46\times10^5$ reference core-years. These are historical calibrations with different platforms. The second model is a specified two-prime lattice variant of GNFS for this $N$. It conditions on a prime ideal on the algebraic side and a prime on the rational side, parameterizes their intersection, and counts the lattice-point visits, smoothness checks, and matrix updates. That model uses modular-multiplication-equivalent prices; the two units have no measured conversion for this variant.
+
+At $B=2^{38}$ the archived variant predicts approximately $5.394\times10^{22}$ candidate visits, $3.955\times10^{19}$ algebraic-side checks, and $2.608\times10^{10}$ retained relation records. Its raw relation payload is about 3.44 decimal TB. With $M$ equal to a 1024-bit modular multiplication, a per-visit price $c_R=40M$ and the stated prices for the remaining stages, the projected work is $2.285\times10^{24}M$. Changing $c_R$ from $20M$ to $100M$ changes the estimate from $1.21\times10^{24}M$ to $5.52\times10^{24}M$. This is a conditional cost for the proposed variant. A fresh calibration of actual sieving, filtering, and sparse linear algebra is needed before translating it to GPU-years or comparing its throughput with an optimized GNFS implementation. The companion improved-GNFS report supplies the complete accounting and source provenance.
+
+The archived two-stage curve model gives $2.62\times10^{25}M$ under its separate assumptions. It is also a distinct conditional work model. None of the curve or GNFS quantities is a measurement of finishing this challenge. A future combined implementation would race the enabled methods; adding their standalone budgets would not estimate its first return.
+
+\section{Conclusions and availability}
+
+The strongest present guarantees are for specified structured families, including whole progressions and disjoint batches indexed by bits of the actual product. The combined program has a proved worst-case expected bound of square-root exponential order. Exact arithmetic on RSA-1024 excludes several launch conditions, improves inner-loop work, and gives fixed-input evidence for the remaining estimates. The limiting step toward an all-input fourth-root theorem is the production of a fast candidate-generating mechanism that covers the remaining balanced inputs. The arithmetic projections in Section~\ref{sec:rsa} do not resolve that step.
+
+The companion repository contains the full pseudocode, an input-dependent complexity table, the challenge integer, the RSA-1024 arithmetic report, and the improved-GNFS comparison. The numbered archive references identify proofs and measured evidence in the frozen source index \cite{archive}.
+
+\clearpage
+\begin{thebibliography}{9}
+\bibitem{lll}
+A. K. Lenstra, H. W. Lenstra, Jr., and L. Lov\'asz.
+Factoring polynomials with rational coefficients.
+\emph{Mathematische Annalen} 261 (1982), 515--534.
+\href{https://doi.org/10.1007/BF02220700}{doi:10.1007/BF02220700}.
+
+\bibitem{coppersmith}
+D. Coppersmith.
+Small solutions to polynomial equations, and low exponent RSA vulnerabilities.
+\emph{Journal of Cryptology} 10 (1997), 233--260.
+\href{https://doi.org/10.1007/s001459900030}{doi:10.1007/s001459900030}.
+
+\bibitem{ph}
+S. C. Pohlig and M. E. Hellman.
+An improved algorithm for computing logarithms over $GF(p)$ and its cryptographic significance.
+\emph{IEEE Transactions on Information Theory} 24 (1978), 106--110.
+\href{https://doi.org/10.1109/TIT.1978.1055817}{doi:10.1109/TIT.1978.1055817}.
+
+\bibitem{dixon}
+J. D. Dixon.
+Asymptotically fast factorization of integers.
+\emph{Mathematics of Computation} 36 (1981), 255--260.
+\href{https://doi.org/10.1090/S0025-5718-1981-0595059-1}{doi:10.1090/S0025-5718-1981-0595059-1}.
+
+\bibitem{lp}
+H. W. Lenstra, Jr., and C. Pomerance.
+A rigorous time bound for factoring integers.
+\emph{Journal of the American Mathematical Society} 5 (1992), 483--516.
+\href{https://doi.org/10.1090/S0894-0347-1992-1137100-0}{doi:10.1090/S0894-0347-1992-1137100-0}.
+
+\bibitem{gnfs}
+J. P. Buhler, H. W. Lenstra, Jr., and C. Pomerance.
+Factoring integers with the number field sieve.
+In \emph{The Development of the Number Field Sieve},
+Lecture Notes in Mathematics 1554, Springer (1993), 50--94.
+\href{https://pub.math.leidenuniv.nl/~lenstrahw/PUBLICATIONS/1993e/art.pdf}{Author's copy}.
+
+\bibitem{archive}
+Factoring Research Project.
+\emph{Numbered research notes and RSA-1024 handoff}, frozen source revision
+\texttt{f02ee4bdf38a5441392595c07efb929d8a2fc786} (2026).
+\href{https://github.com/kasnria001/factoring_algorithm/tree/f02ee4bdf38a5441392595c07efb929d8a2fc786}{Source archive}.
+\end{thebibliography}
+
+\end{document}
