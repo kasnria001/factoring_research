@@ -1,0 +1,64 @@
+\documentclass[12pt,border=6pt,multi=equationpage]{standalone}
+\usepackage{amsmath,amssymb,lmodern,xcolor}
+\newenvironment{equationpage}{\color[HTML]{1F2328}\(\displaystyle}{\)}
+\begin{document}
+
+% Page 1: input-parameters.svg
+\begin{equationpage}
+\begin{aligned}
+  N/X^2 &= 1.50266369990159491514\ldots,\qquad
+  \lfloor n^{2/3}\rfloor=101,\\
+  \left\lceil\sqrt{n\lceil\log_2(n+2)\rceil}\right\rceil &= 107.
+\end{aligned}
+\end{equationpage}
+
+% Page 2: curve-scalar.svg
+\begin{equationpage}
+  K_W=\prod_{\substack{3\le\ell\le W\\ \ell\ \mathrm{prime}}}
+      \ell^{\lfloor\log_\ell W\rfloor}.
+\end{equationpage}
+
+% Page 3: marked-hit-rate.svg
+\begin{equationpage}
+ b_r=\frac14\max\left\{0,\rho(u_r)-
+      \left(W^{-1/2}+\frac1{\lfloor\sqrt W\rfloor}\right)
+      \rho(u_r-2)\right\}.
+\end{equationpage}
+
+% Page 4: survival-function.svg
+\begin{equationpage}
+  S(t)=\prod_j (1-s_j)^{\lfloor w_jt/c_j\rfloor}.
+\end{equationpage}
+
+% Page 5: gnfs-exponent.svg
+\begin{equationpage}
+  s(x)=(64/9)^{1/3}(\log x)^{1/3}(\log\log x)^{2/3}
+\end{equationpage}
+
+% Page 6: smoothness-moments.svg
+\begin{equationpage}
+\begin{aligned}
+   m_1 &= \int_J\rho(u-t)\,\frac{dt}{t},\\[3pt]
+   m_2 &= \iint_{J^2}\rho(u-t-t')\,\frac{dt\,dt'}{tt'}.
+\end{aligned}
+\end{equationpage}
+
+% Page 7: visit-budget.svg
+\begin{equationpage}
+\begin{aligned}
+  \frac{W}{M}
+     &= (5.394\times10^{22})c_R
+      + (3.955\times10^{19})c_A\\
+     &\quad+ (1.823\times10^{19})c_L
+      + (5.904\times10^{21})c_U + W_0.
+\end{aligned}
+\end{equationpage}
+
+% Page 8: gnfs-scale.svg
+\begin{equationpage}
+\begin{aligned}
+ s(x)&=(64/9)^{1/3}(\ln x)^{1/3}(\ln\ln x)^{2/3},\\
+ \mathrm{scale}&=\exp(s(N)-s(N_0)).
+\end{aligned}
+\end{equationpage}
+\end{document}

@@ -9,7 +9,7 @@ This repository presents an English account of a classical semiprime factorizati
 | [Improved GNFS cost report](docs/rsa1024-gnfs.md) | Historical GNFS hardware calibrations and a distinct model for the proposed two-prime lattice variant. The report gives the assumptions behind each quantity and preserves the original units. |
 | [Research paper](paper/main.pdf) · [LaTeX source](paper/main.tex) | An arXiv-style manuscript with proofs of the principal constructions, a map of the earlier work, and a summary of the RSA-1024 estimates. |
 
-The input size $n$ is the binary length of $N=pq$. The project obtains deterministic polynomial-time or $2^{\lceil n^{1/4}\rceil}\operatorname{poly}(n)$ bounds on specified input families. For the stated combined classical machine, the tight worst-case expected bit time is $\exp(\Theta(\sqrt{n\log n}))$. The RSA-1024 challenge remains unresolved by this project.
+The input size <i>n</i> is the binary length of <i>N</i> = <i>p</i><i>q</i>. The project obtains deterministic polynomial-time or 2<sup>⌈<i>n</i><sup>1/4</sup>⌉</sup> poly(<i>n</i>) bounds on specified input families. For the stated combined classical machine, the tight worst-case expected bit time is exp(Θ(√(<i>n</i> log <i>n</i>))). The RSA-1024 challenge remains unresolved by this project.
 
 The [public challenge integer](data/RSA-1024.txt) is included verbatim. The research notes and benchmark provenance are pinned to [the source archive](https://github.com/kasnria001/factoring_algorithm/tree/f02ee4bdf38a5441392595c07efb929d8a2fc786).
 
